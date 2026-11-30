@@ -3,7 +3,7 @@
 #
 # Needs the same settings as the itch job in build.yml:
 #   secret   BUTLER_API_KEY   https://itch.io/user/settings/api-keys
-#   variable ITCH_GAME        e.g. miguelrg14/last-grounds
+#   variable ITCH_GAME        e.g. miguel-rg14/last-grounds (itch.io user / game slug)
 
 name: Publish release to itch.io
 
@@ -51,7 +51,7 @@ jobs:
             mkdir -p "out/$platform"
             unzip -q dl/*-"$platform".zip -d "out/$platform"
           done
-          chmod +x out/Linux/LastGrounds.x86_64 || true
+          chmod +x out/Linux/LastGrounds || true
 
       - name: Install butler
         shell: bash

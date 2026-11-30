@@ -92,7 +92,7 @@ the player, so the generated folders do not need to be committed.
 2. **GitHub Pages**: Settings → Pages → Source: **GitHub Actions**.
 3. **itch.io (optional)**: create the game page, add the secret `BUTLER_API_KEY`
    (from https://itch.io/user/settings/api-keys) and the variable `ITCH_GAME`
-   (e.g. `miguelrg14/last-grounds`). Channels: `html5`, `windows`, `linux`, `android`.
+   (`itch-user/game-slug`, e.g. `miguel-rg14/last-grounds`). Channels: `html5`, `windows`, `linux`, `android`.
    For the web version tick **Mobile friendly** (orientation: portrait) so it is offered on phones.
 4. **Android signing (optional)**: without a keystore the APK is signed with Unity's debug key,
    which is fine for itch.io and installing by hand. For Google Play, create a keystore

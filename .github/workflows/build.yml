@@ -15,7 +15,7 @@
 #   ANDROID_KEYSTORE_PASS    ANDROID_KEYALIAS_NAME    ANDROID_KEYALIAS_PASS
 # Optional, for itch.io:
 #   secret   BUTLER_API_KEY   https://itch.io/user/settings/api-keys
-#   variable ITCH_GAME        e.g. miguelrg14/last-grounds
+#   variable ITCH_GAME        e.g. miguel-rg14/last-grounds (itch.io user / game slug)
 
 name: Build & Release
 
@@ -133,7 +133,7 @@ jobs:
         run: |
           set -e
           V="$GITHUB_REF_NAME"
-          chmod +x artifacts/LastGrounds-StandaloneLinux64/LastGrounds.x86_64 || true
+          chmod +x artifacts/LastGrounds-StandaloneLinux64/LastGrounds || true
           (cd artifacts/LastGrounds-StandaloneWindows64 && zip -qr "../../LastGrounds-$V-Windows.zip" . -x '*DoNotShip*')
           (cd artifacts/LastGrounds-StandaloneLinux64 && zip -qr "../../LastGrounds-$V-Linux.zip" . -x '*DoNotShip*')
           (cd artifacts/LastGrounds-WebGL/LastGrounds && zip -qr "../../../LastGrounds-$V-Web.zip" .)
@@ -172,7 +172,7 @@ jobs:
         run: |
           set -e
           V="${GITHUB_REF_NAME#v}"
-          chmod +x artifacts/LastGrounds-StandaloneLinux64/LastGrounds.x86_64 || true
+          chmod +x artifacts/LastGrounds-StandaloneLinux64/LastGrounds || true
           rm -rf artifacts/*/*DoNotShip*
           ./butler/butler push artifacts/LastGrounds-WebGL/LastGrounds "$ITCH_GAME:html5" --userversion "$V"
           ./butler/butler push artifacts/LastGrounds-StandaloneWindows64 "$ITCH_GAME:windows" --userversion "$V"
