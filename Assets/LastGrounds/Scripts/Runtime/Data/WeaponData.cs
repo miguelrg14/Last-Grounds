@@ -16,7 +16,16 @@ namespace LastGrounds
 
         public Projectile projectilePrefab;
 
+        [Tooltip("Damage up close (and at any range if there is no falloff).")]
         [Min(0)] public int damage = 25;
+
+        [Header("Damage falloff (shotgun)")]
+        [Tooltip("Damage at falloffEnd and beyond. Negative = no falloff.")]
+        public int damageFar = -1;
+        [Tooltip("Distance travelled (world units) before damage starts dropping.")]
+        [Min(0f)] public float falloffStart = 2f;
+        [Tooltip("Distance at which damage reaches damageFar.")]
+        [Min(0f)] public float falloffEnd = 7f;
 
         [Tooltip("Seconds between shots (original: frames / 60).")]
         [Min(0f)] public float cooldown = 10f / 60f;

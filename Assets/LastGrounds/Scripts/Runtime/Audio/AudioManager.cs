@@ -78,7 +78,17 @@ namespace LastGrounds
 
         void ApplyVolumes()
         {
-            if (music != null) music.volume = GameSettings.MusicVolume;
+            if (music != null) music.volume = Loudness(GameSettings.MusicVolume);
+        }
+
+        /// <summary>
+        /// Ears hear volume logarithmically: with a linear slider 4..10 all sound alike and only
+        /// the last steps change anything. Squaring spreads the 10 steps evenly to the ear.
+        /// </summary>
+        static float Loudness(float setting)
+        {
+            setting = Mathf.Clamp01(setting);
+            return setting * setting;
         }
 
         public static void PlayMusic(AudioClip clip)
@@ -103,7 +113,7 @@ namespace LastGrounds
             AudioSource voice = am.voices[am.nextVoice];
             am.nextVoice = (am.nextVoice + 1) % am.voices.Length;
             voice.pitch = pitch;
-            voice.PlayOneShot(clip, volume * GameSettings.SfxVolume);
+            voice.PlayOneShot(clip, volume * Loudness(GameSettings.SfxVolume));
         }
     }
 }

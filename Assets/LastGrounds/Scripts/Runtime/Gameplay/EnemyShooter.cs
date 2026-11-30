@@ -3,14 +3,15 @@ using UnityEngine;
 namespace LastGrounds
 {
     /// <summary>
-    /// Police zombie: shoots at the barricade. In the original the shooting code
-    /// was commented out and the zombie was never spawned; it is now enabled.
+    /// Police zombie: aims at the player and shoots. The bullets fly over the barricade and
+    /// only do damage if they hit the player, so they can be dodged. In the original the
+    /// shooting code was commented out and the zombie was never spawned.
     /// </summary>
     [RequireComponent(typeof(Enemy))]
     public class EnemyShooter : MonoBehaviour
     {
         [SerializeField] Projectile projectilePrefab;
-        [SerializeField, Min(0)] int damage = 5;
+        [SerializeField, Min(0)] int damage = 10;
         [SerializeField, Min(0f)] float projectileSpeed = 12f;
         [SerializeField, Min(0.1f)] float minInterval = 1.5f;
         [SerializeField, Min(0.1f)] float maxInterval = 3f;
@@ -42,8 +43,10 @@ namespace LastGrounds
             timer = Random.Range(minInterval, Mathf.Max(minInterval, maxInterval));
 
             Vector3 origin = transform.position + (Vector3)muzzleOffset;
+            PlayerController player = FindFirstObjectByType<PlayerController>();
+            Vector2 aim = player != null ? (Vector2)(player.transform.position - origin) : Vector2.down;
             Projectile bullet = PrefabPool.Spawn(projectilePrefab, origin);
-            bullet.Launch(Vector2.down, projectileSpeed, damage);
+            bullet.Launch(aim, projectileSpeed, damage);
             if (shotSound != null) AudioManager.PlaySfx(shotSound, shotVolume, 0.75f);
         }
     }

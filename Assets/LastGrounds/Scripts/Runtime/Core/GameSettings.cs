@@ -13,13 +13,13 @@ namespace LastGrounds
 
         public static float MusicVolume
         {
-            get { return PlayerPrefs.GetFloat(MusicKey, 0.7f); }
+            get { return PlayerPrefs.GetFloat(MusicKey, 0.8f); }
             set { Store(MusicKey, value); }
         }
 
         public static float SfxVolume
         {
-            get { return PlayerPrefs.GetFloat(SfxKey, 0.8f); }
+            get { return PlayerPrefs.GetFloat(SfxKey, 0.9f); }
             set { Store(SfxKey, value); }
         }
 

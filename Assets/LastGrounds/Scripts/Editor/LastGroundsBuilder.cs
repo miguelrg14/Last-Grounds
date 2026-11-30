@@ -40,7 +40,7 @@ namespace LastGrounds.EditorTools
         /// Bump when the builder changes what it generates: projects built with an older
         /// version are rebuilt automatically the next time scripts reload.
         /// </summary>
-        const int BuildVersion = 7;
+        const int BuildVersion = 8;
 
         static string BuildVersionKey { get { return "LastGrounds.BuildVersion." + Application.dataPath; } }
 
@@ -231,6 +231,7 @@ namespace LastGrounds.EditorTools
                 w.playerSprite = SpriteAt("Player/Player_Pistol");
                 w.projectilePrefab = pistolBullet;
                 w.damage = 25;
+                w.damageFar = -1;
                 w.cooldown = 10f / 60f;
                 w.automatic = false;
                 w.projectileSpeed = 37.5f;
@@ -243,7 +244,10 @@ namespace LastGrounds.EditorTools
                 w.displayName = "SHOTGUN";
                 w.playerSprite = SpriteAt("Player/Player_Shotgun");
                 w.projectilePrefab = shotgunBlast;
-                w.damage = 50;
+                w.damage = 80;        // up close (original: 50 at any range)
+                w.damageFar = 20;     // across the field
+                w.falloffStart = 2f;
+                w.falloffEnd = 7f;
                 w.cooldown = 20f / 60f;
                 w.automatic = false;
                 w.projectileSpeed = 37.5f;
@@ -257,6 +261,7 @@ namespace LastGrounds.EditorTools
                 w.playerSprite = SpriteAt("Player/Player_MP7");
                 w.projectilePrefab = mp7Bullet;
                 w.damage = 5;
+                w.damageFar = -1;
                 w.cooldown = 2f / 60f;
                 w.automatic = true;
                 w.projectileSpeed = 37.5f;
@@ -483,7 +488,13 @@ namespace LastGrounds.EditorTools
 
             // Player: GameMaker instance at (48, 128), sprite 16x16.
             GameObject playerGO = WorldSprite("Player", weapons[0].playerSprite, 48f, 128f, 16f, 16f, 20);
+            // Hitbox for police bullets (PersonajePistola bbox 2..13 x 1..15).
+            BoxCollider2D playerBox = playerGO.AddComponent<BoxCollider2D>();
+            Rect playerRect = PixelBox(2, 1, 13, 15);
+            playerBox.size = playerRect.size;
+            playerBox.offset = playerRect.center;
             PlayerController player = playerGO.AddComponent<PlayerController>();
+            Set(player, "hurtSound", Clip("SFX/SFX_Bite.mp3"));
             Set(player, "weapons", weapons);
             Set(player, "minX", PlayField.LaneX(0));
             Set(player, "maxX", PlayField.LaneX(PlayField.LaneCount - 1));
@@ -501,7 +512,7 @@ namespace LastGrounds.EditorTools
             Text score = Label(canvas, "Score", "SCORE 0", 3, 2, 70, 9, 8, TextAnchor.UpperLeft, Color.white);
             Text weapon = Label(canvas, "Weapon", "1 PISTOL", 50, 2, 59, 9, 8, TextAnchor.UpperRight, Yellow);
             Text time = Label(canvas, "Time", "TIME 00:00", 3, 165, 75, 9, 8, TextAnchor.UpperLeft, Color.white);
-            Text banner = Label(canvas, "Banner", "WAVE 1", 0, 64, 112, 16, 12, TextAnchor.MiddleCenter, Yellow);
+            Text banner = Label(canvas, "Banner", "WAVE 1", 0, 62, 112, 20, 16, TextAnchor.UpperCenter, Yellow);
 
             // Barricade bar where BarreraX drew it: (82..110, 162..174).
             Image barBack = ImageTL(canvas, "BarricadeBar", pixel, 80, 165, 29, 7);
@@ -529,7 +540,7 @@ namespace LastGrounds.EditorTools
             Button quit = MakeButton(pause, "Menu", "MENU", "Button_Red", 56, 118);
             UnityEventTools.AddPersistentListener(resume.onClick, gm.Resume);
             UnityEventTools.AddPersistentListener(quit.onClick, gm.QuitToMenu);
-            Text pauseHint = Label(pause, "Hint", "ESC TO RESUME", 0, 140, 112, 8, 6, TextAnchor.MiddleCenter, Grey);
+            Text pauseHint = Label(pause, "Hint", "ESC TO RESUME", 0, 138, 112, 10, 8, TextAnchor.UpperCenter, Grey);
             Variant(pauseHint.gameObject, PlatformVariant.Mode.HideOnTouch);
 
             BuildTouchControls(cam, gm, player);
@@ -555,47 +566,42 @@ namespace LastGrounds.EditorTools
             CreateEventSystem();
             RectTransform canvas = CreateCanvas("UI", cam, 0);
 
-            Image background = ImageTL(canvas, "Background", SpriteAt("Backgrounds/BG_GameOver"), 0, 0, 112, 176);
+            // Real text instead of the old pre-rendered GAME OVER / HIGHSCORE background.
+            Image background = ImageTL(canvas, "Background", pixel, 0, 0, 112, 176);
+            background.color = Color.black;
             GameOverController ctrl = canvas.gameObject.AddComponent<GameOverController>();
 
-            RectTransform victory = UI("VictoryHeader", canvas);
-            Stretch(victory, 0f);
-            Label(victory, "Title", "RESCUED!", 0, 8, 112, 20, 16, TextAnchor.MiddleCenter, Yellow);
-            Label(victory, "Subtitle", "HIGHSCORE", 0, 32, 112, 10, 8, TextAnchor.MiddleCenter, Color.white);
-            victory.gameObject.SetActive(false);
-
-            Text result = Label(canvas, "Result", "NORMAL   0 PTS   00:00", 0, 46, 112, 8, 6, TextAnchor.MiddleCenter, Yellow);
+            Text title = Label(canvas, "Title", "GAME OVER", 0, 3, 112, 20, 16, TextAnchor.UpperCenter, Yellow);
+            Text modeName = Label(canvas, "Mode", "NORMAL", 4, 25, 52, 10, 8, TextAnchor.UpperLeft, Color.white);
+            Text result = Label(canvas, "Result", "0 PTS  00:00", 50, 25, 58, 10, 8, TextAnchor.UpperRight, Yellow);
 
             // Name entry (replaces get_string's popup).
             RectTransform entry = UI("Entry", canvas);
-            PlaceTL(entry, 0, 56, 112, 12);
-            Label(entry, "Label", "NAME", 4, 2, 24, 8, 6, TextAnchor.MiddleLeft, Color.white);
-            InputField input = MakeInputField(entry, "NameInput", 26, 1, 54, 10);
-            Button save = MakeButton(entry, "Save", "OK", "Button_Green", 96, 6, 22, 10, 6);
+            PlaceTL(entry, 0, 36, 112, 12);
+            Label(entry, "Label", "NAME", 4, 2, 26, 10, 8, TextAnchor.UpperLeft, Color.white);
+            InputField input = MakeInputField(entry, "NameInput", 31, 0, 54, 12);
+            Button save = MakeButton(entry, "Save", "OK", "Button_Green", 97, 6, 20, 12, 8);
             UnityEventTools.AddPersistentListener(save.onClick, ctrl.SaveEntry);
 
-            Text names = Label(canvas, "Names", "", 8, 72, 72, 66, 6, TextAnchor.UpperLeft, Color.white);
-            Text scores = Label(canvas, "Scores", "", 72, 72, 32, 66, 6, TextAnchor.UpperRight, Color.white);
-            names.lineSpacing = 1.1f;
-            scores.lineSpacing = 1.1f;
+            Text names = Label(canvas, "Names", "", 6, 51, 76, 104, 8, TextAnchor.UpperLeft, Color.white);
+            Text scores = Label(canvas, "Scores", "", 72, 51, 34, 104, 8, TextAnchor.UpperRight, Color.white);
 
-            Text clearHint = Label(canvas, "Hint", "PRESS C TO CLEAR LIST", 0, 140, 112, 8, 6, TextAnchor.MiddleCenter, Grey);
-            Variant(clearHint.gameObject, PlatformVariant.Mode.HideOnTouch);
-            Button clear = MakeButton(canvas, "Clear", "CLEAR LIST", "Button_Purple", 56, 142, 60, 10, 6);
-            UnityEventTools.AddPersistentListener(clear.onClick, ctrl.ClearList);
-            Variant(clear.gameObject, PlatformVariant.Mode.ShowOnTouch);
-            Button menu = MakeButton(canvas, "Menu", "MENU", "Button_Teal", 56, 160);
+            Button menu = MakeButton(canvas, "Menu", "MENU", "Button_Teal", 33, 163, 58, 16, 8);
+            Button clear = MakeButton(canvas, "Clear", "CLEAR", "Button_Purple", 85, 163, 42, 16, 8);
             UnityEventTools.AddPersistentListener(menu.onClick, ctrl.BackToMenu);
+            UnityEventTools.AddPersistentListener(clear.onClick, ctrl.ClearList);
 
             Set(ctrl, "fallbackMode", fallbackMode);
-            Set(ctrl, "background", background);
-            Set(ctrl, "victoryHeader", victory.gameObject);
+            Set(ctrl, "titleText", title);
+            Set(ctrl, "modeText", modeName);
             Set(ctrl, "resultText", result);
             Set(ctrl, "entryRoot", entry.gameObject);
             Set(ctrl, "nameInput", input);
             Set(ctrl, "namesColumn", names);
             Set(ctrl, "scoresColumn", scores);
             Set(ctrl, "menuButton", menu);
+            Set(ctrl, "clearLabel", clear.GetComponentInChildren<Text>());
+            Set(ctrl, "maxNameLength", 8);
             Set(ctrl, "defeatMusic", Clip("Music/Music_GameOver.ogg"));
             Set(ctrl, "defeatSting", Clip("SFX/SFX_GameOver.mp3"));
             Set(ctrl, "victoryMusic", Clip("Music/Music_Menu.ogg"));
@@ -624,22 +630,26 @@ namespace LastGrounds.EditorTools
 
             MenuController ctrl = canvas.gameObject.AddComponent<MenuController>();
             List<PanelDef> panels = new List<PanelDef>();
+            Sprite smallPanel = SpriteAt("UI/Panel_Small");
+            Sprite largePanel = SpriteAt("UI/Panel_Large");
 
             // Title (Presentacion room).
             RectTransform title = Panel(canvas, "Title");
-            Text press = Label(title, "PressAnyKey", "PRESS ANY KEY", 0, 154, 112, 12, 8, TextAnchor.MiddleCenter, Color.white);
+            Text press = Label(title, "PressAnyKey", "PRESS ANY KEY", 0, 152, 112, 12, 8, TextAnchor.MiddleCenter, Color.white);
             press.gameObject.AddComponent<UITextBlink>();
             Variant(press.gameObject, PlatformVariant.Mode.SwapText, "TAP TO START");
             panels.Add(new PanelDef { id = "Title", root = title.gameObject });
 
-            // Main menu (Menu room). Buttons were scaled 1.2 in X.
+            // Main menu (Menu room): six buttons under the logo, 16 px apart like the original.
             RectTransform main = Panel(canvas, "Main");
-            Button play = MakeButton(main, "Play", "PLAY", "Button_Red", 56, 96, 96);
-            Button controls = MakeButton(main, "Controls", "CONTROLS", "Button_Green", 56, 112, 96);
-            Button options = MakeButton(main, "Options", "OPTIONS", "Button_Yellow", 56, 128, 96);
-            Button credits = MakeButton(main, "Credits", "CREDITS", "Button_Blue", 56, 144, 96);
-            Button exit = MakeButton(main, "Exit", "EXIT", "Button_Purple", 56, 160, 96);
+            Button play = MakeButton(main, "Play", "PLAY", "Button_Red", 56, 84, 96);
+            Button scoresButton = MakeButton(main, "Highscores", "HIGHSCORES", "Button_Teal", 56, 100, 96);
+            Button controls = MakeButton(main, "Controls", "CONTROLS", "Button_Green", 56, 116, 96);
+            Button options = MakeButton(main, "Options", "OPTIONS", "Button_Yellow", 56, 132, 96);
+            Button credits = MakeButton(main, "Credits", "CREDITS", "Button_Blue", 56, 148, 96);
+            Button exit = MakeButton(main, "Exit", "EXIT", "Button_Purple", 56, 164, 96);
             UnityEventTools.AddStringPersistentListener(play.onClick, ctrl.ShowPanel, "Play");
+            UnityEventTools.AddStringPersistentListener(scoresButton.onClick, ctrl.ShowPanel, "Highscores");
             UnityEventTools.AddStringPersistentListener(controls.onClick, ctrl.ShowPanel, "Controls");
             UnityEventTools.AddStringPersistentListener(options.onClick, ctrl.ShowPanel, "Options");
             UnityEventTools.AddStringPersistentListener(credits.onClick, ctrl.ShowPanel, "Credits");
@@ -659,12 +669,12 @@ namespace LastGrounds.EditorTools
 
             // Difficulty (MenuSeleccionHorda).
             RectTransform hordePanel = Panel(canvas, "Horde");
-            Button ascent = MakeButton(hordePanel, "Ascent", "ASCENT", "Button_Teal", 56, 64);
-            Button easy = MakeButton(hordePanel, "Easy", "EASY", "Button_Blue", 56, 96);
-            Button normalB = MakeButton(hordePanel, "Normal", "NORMAL", "Button_Green", 56, 112);
-            Button hard = MakeButton(hordePanel, "Hard", "HARD", "Button_Yellow", 56, 128);
-            Button hardcore = MakeButton(hordePanel, "Hardcore", "HARDCORE", "Button_Red", 56, 144);
-            Button hordeBack = MakeButton(hordePanel, "Back", "BACK", "Button_Teal", 56, 160);
+            Button ascent = MakeButton(hordePanel, "Ascent", "ASCENT", "Button_Teal", 56, 84);
+            Button easy = MakeButton(hordePanel, "Easy", "EASY", "Button_Blue", 56, 100);
+            Button normalB = MakeButton(hordePanel, "Normal", "NORMAL", "Button_Green", 56, 116);
+            Button hard = MakeButton(hordePanel, "Hard", "HARD", "Button_Yellow", 56, 132);
+            Button hardcore = MakeButton(hordePanel, "Hardcore", "HARDCORE", "Button_Red", 56, 148);
+            Button hordeBack = MakeButton(hordePanel, "Back", "BACK", "Button_Purple", 56, 164);
             UnityEventTools.AddStringPersistentListener(ascent.onClick, ctrl.StartHorde, "ascent");
             UnityEventTools.AddStringPersistentListener(easy.onClick, ctrl.StartHorde, "easy");
             UnityEventTools.AddStringPersistentListener(normalB.onClick, ctrl.StartHorde, "normal");
@@ -673,56 +683,105 @@ namespace LastGrounds.EditorTools
             UnityEventTools.AddStringPersistentListener(hordeBack.onClick, ctrl.ShowPanel, "Play");
             panels.Add(new PanelDef { id = "Horde", root = hordePanel.gameObject, first = normalB, backTo = "Play" });
 
-            // Controls (MenuControles) + the new weapon keys.
+            // Highscores (new): top 10 of every mode.
+            RectTransform scoresPanel = Panel(canvas, "Highscores");
+            ImageTL(scoresPanel, "Frame", largePanel, 4, 4, 104, 144);
+            HighscoresPanel hs = scoresPanel.gameObject.AddComponent<HighscoresPanel>();
+            Label(scoresPanel, "Title", "HIGHSCORES", 0, 9, 112, 10, 8, TextAnchor.UpperCenter, Yellow);
+            Button prevMode = MakeButton(scoresPanel, "Previous", "<", "Button_Teal", 18, 26, 16, 12, 8);
+            Text modeLabel = Label(scoresPanel, "Mode", "NORMAL", 26, 22, 60, 10, 8, TextAnchor.UpperCenter, Color.white);
+            Button nextMode = MakeButton(scoresPanel, "Next", ">", "Button_Teal", 94, 26, 16, 12, 8);
+            Text hsNames = Label(scoresPanel, "Names", "", 10, 38, 72, 104, 8, TextAnchor.UpperLeft, Color.white);
+            Text hsScores = Label(scoresPanel, "Scores", "", 70, 38, 32, 104, 8, TextAnchor.UpperRight, Color.white);
+            Button hsClear = MakeButton(scoresPanel, "Clear", "CLEAR", "Button_Purple", 31, 163, 50, 16, 8);
+            Button hsBack = MakeButton(scoresPanel, "Back", "BACK", "Button_Teal", 81, 163, 50, 16, 8);
+            UnityEventTools.AddPersistentListener(prevMode.onClick, hs.Previous);
+            UnityEventTools.AddPersistentListener(nextMode.onClick, hs.Next);
+            UnityEventTools.AddPersistentListener(hsClear.onClick, hs.Clear);
+            UnityEventTools.AddStringPersistentListener(hsBack.onClick, ctrl.ShowPanel, "Main");
+            Set(hs, "modes", new Object[] { modes["story"], modes["ascent"], modes["easy"], modes["normal"], modes["hard"], modes["hardcore"] });
+            Set(hs, "modeLabel", modeLabel);
+            Set(hs, "namesColumn", hsNames);
+            Set(hs, "scoresColumn", hsScores);
+            Set(hs, "clearLabel", hsClear.GetComponentInChildren<Text>());
+            panels.Add(new PanelDef { id = "Highscores", root = scoresPanel.gameObject, first = nextMode, backTo = "Main" });
+
+            // Controls: key / action table with real text; the key column switches on touch screens.
             RectTransform controlsPanel = Panel(canvas, "Controls");
-            Image keysFrame = ImageTL(controlsPanel, "Frame", SpriteAt("UI/Panel_Controls"), 16, 80, 80, 64);
-            Text weaponKeys = Label(controlsPanel, "Weapons", "1-3 / Q E = WEAPON", 0, 145, 112, 8, 6, TextAnchor.MiddleCenter, Yellow);
-            Variant(keysFrame.gameObject, PlatformVariant.Mode.HideOnTouch);
-            Variant(weaponKeys.gameObject, PlatformVariant.Mode.HideOnTouch);
-            Image touchHelp = ImageTL(controlsPanel, "TouchHelp", pixel, 12, 84, 88, 58);
-            touchHelp.color = new Color(0f, 0f, 0f, 0.75f);
-            Label(touchHelp.rectTransform, "Text", "< > = MOVE\nFIRE = SHOOT\n1 2 3 = WEAPON\nII = PAUSE", 0, 0, 88, 58, 8,
-                TextAnchor.MiddleCenter, Color.white).lineSpacing = 1.3f;
-            Variant(touchHelp.gameObject, PlatformVariant.Mode.ShowOnTouch);
+            ImageTL(controlsPanel, "Frame", smallPanel, 4, 80, 104, 64);
+            string[,] rows =
+            {
+                { "ARROWS", "< >", "MOVE" },
+                { "SPACE", "FIRE", "SHOOT" },
+                { "1 2 3 Q E", "1 2 3", "WEAPON" },
+                { "ESC", "II", "PAUSE" },
+            };
+            for (int i = 0; i < rows.GetLength(0); i++)
+            {
+                float y = 87 + i * 13;
+                Text key = Label(controlsPanel, "Key" + i, rows[i, 0], 11, y, 56, 10, 8, TextAnchor.UpperLeft, Yellow);
+                Variant(key.gameObject, PlatformVariant.Mode.SwapText, rows[i, 1]);
+                Label(controlsPanel, "Action" + i, rows[i, 2], 60, y, 41, 10, 8, TextAnchor.UpperRight, Color.white);
+            }
             Button controlsBack = MakeButton(controlsPanel, "Back", "BACK", "Button_Teal", 56, 160);
             UnityEventTools.AddStringPersistentListener(controlsBack.onClick, ctrl.ShowPanel, "Main");
             panels.Add(new PanelDef { id = "Controls", root = controlsPanel.gameObject, first = controlsBack, backTo = "Main" });
 
-            // Credits (MenuCreditos).
+            // Credits: real text over a clean panel (covers the logo, like the original).
             RectTransform creditsPanel = Panel(canvas, "Credits");
-            ImageTL(creditsPanel, "Main", SpriteAt("UI/Panel_Credits_Main"), 16, 16, 80, 64);
-            ImageTL(creditsPanel, "Effects", SpriteAt("UI/Panel_Credits_Effects"), 16, 80, 80, 64);
+            ImageTL(creditsPanel, "Frame", largePanel, 4, 4, 104, 144);
+            string[] creditLines =
+            {
+                "#MAIN DEV", "MIGUEL", "RODRIGUEZ", "GALLEGO", "",
+                "#MUSIC", "PATRICK", "DE ARTEAGA", "",
+                "#SOUND FX", "MIKE KOENIG", "DION STAPPER", "",
+                "#FONT", "JASON KOTTKE",
+            };
+            float cy = 10f;
+            for (int i = 0; i < creditLines.Length; i++)
+            {
+                string line = creditLines[i];
+                if (line.Length == 0) { cy += 5f; continue; }
+                bool header = line[0] == '#';
+                Label(creditsPanel, "Line" + i, header ? line.Substring(1) : line, 0, cy, 112, 10, 8, TextAnchor.UpperCenter, header ? Yellow : Color.white);
+                cy += 9f;
+            }
             Button creditsBack = MakeButton(creditsPanel, "Back", "BACK", "Button_Teal", 56, 160);
             UnityEventTools.AddStringPersistentListener(creditsBack.onClick, ctrl.ShowPanel, "Main");
             panels.Add(new PanelDef { id = "Credits", root = creditsPanel.gameObject, first = creditsBack, backTo = "Main" });
 
-            // Options (MenuOpciones was empty).
+            // Options (MenuOpciones was empty): volume steppers + fullscreen.
             RectTransform optionsPanel = Panel(canvas, "Options");
+            ImageTL(optionsPanel, "Frame", smallPanel, 4, 80, 104, 64);
             OptionsPanel opts = optionsPanel.gameObject.AddComponent<OptionsPanel>();
-            Image optionsBack = ImageTL(optionsPanel, "Frame", pixel, 12, 86, 88, 62);
-            optionsBack.color = new Color(0f, 0f, 0f, 0.7f);
-            Label(optionsPanel, "Title", "OPTIONS", 0, 88, 112, 10, 8, TextAnchor.MiddleCenter, Yellow);
-            Button musicDown, musicUp, sfxDown, sfxUp;
-            Text musicValue = OptionRow(optionsPanel, "Music", "MUSIC", 106, out musicDown, out musicUp);
-            Text sfxValue = OptionRow(optionsPanel, "Sfx", "SFX", 120, out sfxDown, out sfxUp);
-            UnityEventTools.AddIntPersistentListener(musicDown.onClick, opts.ChangeMusic, -1);
-            UnityEventTools.AddIntPersistentListener(musicUp.onClick, opts.ChangeMusic, 1);
-            UnityEventTools.AddIntPersistentListener(sfxDown.onClick, opts.ChangeSfx, -1);
-            UnityEventTools.AddIntPersistentListener(sfxUp.onClick, opts.ChangeSfx, 1);
-            Button fullscreen = MakeButton(optionsPanel, "Fullscreen", "FULLSCREEN OFF", "Button_Yellow", 56, 138, 84, 12, 6);
+            Label(optionsPanel, "Title", "OPTIONS", 0, 85, 112, 10, 8, TextAnchor.UpperCenter, Yellow);
+            OptionStepper music = MakeStepper(optionsPanel, "Music", "MUSIC", OptionStepper.Setting.MusicVolume, 98);
+            OptionStepper sfx = MakeStepper(optionsPanel, "Sfx", "SFX", OptionStepper.Setting.SfxVolume, 112);
+            Set(sfx, "preview", Clip("SFX/SFX_Shot.mp3"));
+            Button fullscreen = MakeButton(optionsPanel, "Fullscreen", "FULLSCREEN OFF", "Button_Yellow", 56, 134, 88, 14, 8);
             UnityEventTools.AddPersistentListener(fullscreen.onClick, opts.ToggleFullscreen);
             Button optionsBackButton = MakeButton(optionsPanel, "Back", "BACK", "Button_Teal", 56, 160);
             UnityEventTools.AddStringPersistentListener(optionsBackButton.onClick, ctrl.ShowPanel, "Main");
-            Set(opts, "musicValue", musicValue);
-            Set(opts, "sfxValue", sfxValue);
             Set(opts, "fullscreenLabel", fullscreen.GetComponentInChildren<Text>());
-            Set(opts, "sfxPreview", Clip("SFX/SFX_Shot.mp3"));
-            panels.Add(new PanelDef { id = "Options", root = optionsPanel.gameObject, first = musicUp, backTo = "Main" });
+            panels.Add(new PanelDef { id = "Options", root = optionsPanel.gameObject, first = music, backTo = "Main" });
 
-            // Story intro (IntroHistoria room).
+            // Story intro (IntroHistoria room): real text instead of the pre-rendered image.
             RectTransform intro = Panel(canvas, "StoryIntro");
-            ImageTL(intro, "Story", SpriteAt("Backgrounds/BG_StoryIntro"), 0, 0, 112, 176);
-            Label(intro, "Goal", "SURVIVE 5 DAYS", 0, 146, 112, 8, 6, TextAnchor.MiddleCenter, Yellow);
+            Image introBack = ImageTL(intro, "Background", pixel, 0, 0, 112, 176);
+            introBack.color = Color.black;
+            Label(intro, "Year", "2020", 0, 6, 112, 20, 16, TextAnchor.UpperCenter, Yellow);
+            string[] storyLines =
+            {
+                "MICHAEL WAKES UP", "IN AN APOCALYPSE", "AND FINDS OUT", "EVERYONE HE LOVED", "IS GONE.", "",
+                "HE HEARS A RADIO", "MESSAGE ABOUT A", "RESCUE IN 5 DAYS", "AND DECIDES TO", "SURVIVE TO HONOR", "THEM.",
+            };
+            float sy = 32f;
+            for (int i = 0; i < storyLines.Length; i++)
+            {
+                if (storyLines[i].Length == 0) { sy += 6f; continue; }
+                Label(intro, "Line" + i, storyLines[i], 0, sy, 112, 10, 8, TextAnchor.UpperCenter, Color.white);
+                sy += 10f;
+            }
             Button cont = MakeButton(intro, "Continue", "CONTINUE", "Button_Teal", 56, 160);
             UnityEventTools.AddPersistentListener(cont.onClick, ctrl.StartStory);
             panels.Add(new PanelDef { id = "StoryIntro", root = intro.gameObject, first = cont, backTo = "Play" });
@@ -754,13 +813,25 @@ namespace LastGrounds.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath(SceneNames.Menu));
         }
 
-        static Text OptionRow(Transform parent, string name, string label, float y, out Button minus, out Button plus)
+        /// <summary>Option row: label on the left, "&lt; 7 &gt;" on the right; the whole row is selectable.</summary>
+        static OptionStepper MakeStepper(Transform parent, string name, string label, OptionStepper.Setting setting, float y)
         {
-            Label(parent, name + "Label", label, 18, y - 4, 40, 8, 8, TextAnchor.MiddleLeft, Color.white);
-            minus = MakeButton(parent, name + "Down", "-", "Button_Teal", 66, y, 12, 10, 8);
-            Text value = Label(parent, name + "Value", "7", 72, y - 4, 12, 8, 8, TextAnchor.MiddleCenter, Yellow);
-            plus = MakeButton(parent, name + "Up", "+", "Button_Teal", 90, y, 12, 10, 8);
-            return value;
+            RectTransform rt = UI(name, parent);
+            PlaceTL(rt, 10, y, 92, 12);
+            Image back = rt.gameObject.AddComponent<Image>();
+            back.sprite = pixel;
+            back.color = new Color(0f, 0f, 0f, 0.35f);
+            OptionStepper stepper = rt.gameObject.AddComponent<OptionStepper>();
+            stepper.targetGraphic = back;
+            stepper.transition = Selectable.Transition.None;
+            rt.gameObject.AddComponent<UIButtonFeedback>();
+
+            Label(rt, "Label", label, 3, 1, 50, 10, 8, TextAnchor.UpperLeft, Color.white);
+            Text value = Label(rt, "Value", "< 8 >", 46, 1, 43, 10, 8, TextAnchor.UpperRight, Yellow);
+            value.supportRichText = false;
+            Set(stepper, "setting", (int)setting);
+            Set(stepper, "valueText", value);
+            return stepper;
         }
 
         // ------------------------------------------------------------------ scene helpers
@@ -813,6 +884,7 @@ namespace LastGrounds.EditorTools
             canvas.worldCamera = cam;
             canvas.planeDistance = 5f;
             canvas.sortingOrder = 100 + sortingOrder;
+            canvas.pixelPerfect = true;
             go.AddComponent<PixelCanvasScaler>();
             go.AddComponent<GraphicRaycaster>();
             return (RectTransform)go.transform;
@@ -894,7 +966,7 @@ namespace LastGrounds.EditorTools
             {
                 Shadow s = t.gameObject.AddComponent<Shadow>();
                 s.effectColor = new Color(0f, 0f, 0f, 0.9f);
-                s.effectDistance = new Vector2(0.5f, -0.5f);
+                s.effectDistance = new Vector2(1f, -1f); // exactly one art pixel
             }
             return t;
         }
@@ -1040,13 +1112,13 @@ namespace LastGrounds.EditorTools
             img.color = new Color(0f, 0f, 0f, 0.75f);
 
             RectTransform textRT = UI("Text", rt);
-            Stretch(textRT, 1.5f);
-            Text text = ConfigureText(textRT.gameObject.AddComponent<Text>(), string.Empty, 6, TextAnchor.MiddleLeft, Yellow, false);
+            Stretch(textRT, 2f);
+            Text text = ConfigureText(textRT.gameObject.AddComponent<Text>(), string.Empty, 8, TextAnchor.MiddleLeft, Yellow, false);
             text.supportRichText = false;
 
             RectTransform phRT = UI("Placeholder", rt);
-            Stretch(phRT, 1.5f);
-            Text placeholder = ConfigureText(phRT.gameObject.AddComponent<Text>(), "TYPE NAME", 6, TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.35f), false);
+            Stretch(phRT, 2f);
+            Text placeholder = ConfigureText(phRT.gameObject.AddComponent<Text>(), "TYPE...", 8, TextAnchor.MiddleLeft, new Color(1f, 1f, 1f, 0.35f), false);
 
             InputField input = rt.gameObject.AddComponent<InputField>();
             input.targetGraphic = img;

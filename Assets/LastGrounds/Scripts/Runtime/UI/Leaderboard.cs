@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace LastGrounds
@@ -58,6 +59,33 @@ namespace LastGrounds
             if (entries.Count > Capacity) entries.RemoveRange(Capacity, entries.Count - Capacity);
             Save(modeId, entries);
             return rank < Capacity ? rank : -1;
+        }
+
+        /// <summary>Builds the two columns of a table (rank + name, score). <paramref name="highlightRank"/> is tinted.</summary>
+        public static void Format(List<LeaderboardEntry> entries, int highlightRank, Color highlight, out string names, out string scores)
+        {
+            if (entries == null || entries.Count == 0)
+            {
+                names = "NO SCORES YET";
+                scores = string.Empty;
+                return;
+            }
+
+            string hex = ColorUtility.ToHtmlStringRGB(highlight);
+            StringBuilder n = new StringBuilder();
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < entries.Count; i++)
+            {
+                bool mark = i == highlightRank;
+                if (mark) { n.Append("<color=#").Append(hex).Append('>'); s.Append("<color=#").Append(hex).Append('>'); }
+                n.Append(i + 1).Append(". ").Append(entries[i].name);
+                s.Append(entries[i].score);
+                if (mark) { n.Append("</color>"); s.Append("</color>"); }
+                n.Append('\n');
+                s.Append('\n');
+            }
+            names = n.ToString();
+            scores = s.ToString();
         }
 
         public static void Clear(string modeId)

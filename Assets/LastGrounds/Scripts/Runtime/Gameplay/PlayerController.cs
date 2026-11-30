@@ -19,6 +19,11 @@ namespace LastGrounds
         [SerializeField] Vector2 muzzleOffset = new Vector2(0f, 0.45f);
         [SerializeField] AudioClip switchSound;
 
+        [Header("Getting shot (police zombie)")]
+        [SerializeField] AudioClip hurtSound;
+        [SerializeField] Color hurtColor = new Color(1f, 0.35f, 0.35f, 1f);
+        [SerializeField, Min(0f)] float hurtFlashTime = 0.15f;
+
         public event Action<WeaponData, int> WeaponChanged;
 
         SpriteRenderer spriteRenderer;
@@ -26,6 +31,7 @@ namespace LastGrounds
         float nextShotTime;
         float touchHorizontal;
         bool touchFiring;
+        float hurtTimer;
 
         public WeaponData CurrentWeapon { get { return weapons.Length > 0 ? weapons[weaponIndex] : null; } }
         public int WeaponIndex { get { return weaponIndex; } }
@@ -41,8 +47,27 @@ namespace LastGrounds
             Equip(0, false);
         }
 
+        /// <summary>
+        /// Hit by a police bullet. The barricade bar is the survivors' defence, so the
+        /// damage goes there; shots only count when they actually hit the player.
+        /// </summary>
+        public void TakeHit(int damage)
+        {
+            spriteRenderer.color = hurtColor;
+            hurtTimer = hurtFlashTime;
+            if (hurtSound != null) AudioManager.PlaySfx(hurtSound, 0.8f, 1.2f);
+            Barricade barricade = Barricade.Instance;
+            if (barricade != null) barricade.TakeDamage(damage);
+        }
+
         void Update()
         {
+            if (hurtTimer > 0f)
+            {
+                hurtTimer -= Time.deltaTime;
+                if (hurtTimer <= 0f) spriteRenderer.color = Color.white;
+            }
+
             GameManager gm = GameManager.Instance;
             if (gm != null && !gm.IsPlaying) return;
 
@@ -96,7 +121,7 @@ namespace LastGrounds
 
             Vector3 origin = transform.position + (Vector3)muzzleOffset;
             Projectile bullet = PrefabPool.Spawn(weapon.projectilePrefab, origin);
-            bullet.Launch(Vector2.up, weapon.projectileSpeed, weapon.damage);
+            bullet.Launch(Vector2.up, weapon.projectileSpeed, weapon.damage, weapon.damageFar, weapon.falloffStart, weapon.falloffEnd);
             if (weapon.shotSound != null) AudioManager.PlaySfx(weapon.shotSound, weapon.shotVolume, weapon.shotPitch);
         }
 

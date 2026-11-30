@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -7,24 +5,25 @@ using UnityEngine.UI;
 namespace LastGrounds
 {
     /// <summary>
-    /// Game over / victory screen: enter a name, see the mode's top 10, C clears it,
-    /// Esc returns to the menu. One scene replaces the five MenuGameOverX rooms.
+    /// Game over / victory screen: enter a name, see the mode's top 10, clear it (C or the
+    /// CLEAR button, pressed twice to confirm), Esc returns to the menu.
+    /// One scene replaces the five MenuGameOverX rooms.
     /// </summary>
     public class GameOverController : MonoBehaviour
     {
-        const string NameKey = "player.lastName";
-
         [SerializeField] GameModeData fallbackMode;
-        [SerializeField] Image background;
-        [SerializeField] GameObject victoryHeader;
+        [SerializeField] Text titleText;
+        [SerializeField] Text modeText;
         [SerializeField] Text resultText;
         [SerializeField] GameObject entryRoot;
         [SerializeField] InputField nameInput;
         [SerializeField] Text namesColumn;
         [SerializeField] Text scoresColumn;
         [SerializeField] Selectable menuButton;
+        [SerializeField] Text clearLabel;
         [SerializeField] Color highlightColor = new Color(0.83f, 0.94f, 0f, 1f);
-        [SerializeField, Min(1)] int maxNameLength = 10;
+        [SerializeField, Min(1)] int maxNameLength = 8;
+        [SerializeField, Min(0.5f)] float clearConfirmTime = 3f;
 
         [Header("Audio")]
         [SerializeField] AudioClip defeatMusic;
@@ -34,8 +33,11 @@ namespace LastGrounds
         RunResult result;
         GameModeData mode;
         int highlightRank = -1;
+        float clearArmedUntil = -1f;
+        string clearIdleText;
 
         bool EntryOpen { get { return entryRoot != null && entryRoot.activeSelf; } }
+        bool ClearArmed { get { return Time.unscaledTime < clearArmedUntil; } }
 
         void Start()
         {
@@ -45,13 +47,8 @@ namespace LastGrounds
                 : (GameSession.CurrentMode != null ? GameSession.CurrentMode : fallbackMode);
 
             bool victory = result != null && result.victory;
-            if (victoryHeader != null) victoryHeader.SetActive(victory);
-            if (victory && background != null)
-            {
-                // The game-over art has "GAME OVER" painted in; use plain black instead.
-                background.sprite = null;
-                background.color = Color.black;
-            }
+            if (titleText != null && victory && mode != null) titleText.text = mode.victoryMessage;
+            if (clearLabel != null) clearIdleText = clearLabel.text;
 
             if (victory) AudioManager.PlayMusic(victoryMusic);
             else
@@ -60,20 +57,16 @@ namespace LastGrounds
                 if (result != null) AudioManager.PlaySfx(defeatSting);
             }
 
+            if (modeText != null) modeText.text = mode != null ? mode.displayName : string.Empty;
             if (resultText != null)
-            {
-                string modeName = mode != null ? mode.displayName : string.Empty;
-                resultText.text = result != null
-                    ? modeName + "   " + result.score + " PTS   " + GameSession.FormatTime(result.time)
-                    : modeName;
-            }
+                resultText.text = result != null ? result.score + " PTS  " + GameSession.FormatTime(result.time) : string.Empty;
 
             bool canRecord = result != null && !result.recorded && mode != null;
             if (entryRoot != null) entryRoot.SetActive(canRecord);
             if (nameInput != null)
             {
                 nameInput.characterLimit = maxNameLength;
-                nameInput.text = PlayerPrefs.GetString(NameKey, string.Empty);
+                nameInput.text = string.Empty; // every run starts with an empty name
                 nameInput.onValidateInput = ValidateChar;
             }
 
@@ -83,20 +76,21 @@ namespace LastGrounds
 
         void Update()
         {
-            if (EntryOpen)
+            if (clearLabel != null && !ClearArmed && clearLabel.text != clearIdleText) clearLabel.text = clearIdleText;
+
+            bool typing = nameInput != null && nameInput.isFocused;
+            if (EntryOpen && GameInput.SubmitPressed())
             {
-                // Enter ends editing in the InputField and saves.
-                if (GameInput.SubmitPressed()) SaveEntry();
-                else if (GameInput.BackPressed() && !nameInput.isFocused) BackToMenu();
+                SaveEntry();
                 return;
             }
+            if (typing) return;
 
             if (GameInput.BackPressed())
             {
                 BackToMenu();
                 return;
             }
-
             if (GameInput.ClearPressed()) ClearList();
 
             UISelection.Ensure(menuButton);
@@ -114,7 +108,6 @@ namespace LastGrounds
 
             string playerName = nameInput != null ? nameInput.text.Trim() : string.Empty;
             if (playerName.Length == 0) playerName = "SURVIVOR";
-            PlayerPrefs.SetString(NameKey, playerName);
 
             highlightRank = Leaderboard.Add(mode.id, playerName, result.score, result.time);
             result.recorded = true;
@@ -123,10 +116,19 @@ namespace LastGrounds
             UISelection.SelectNextFrame(this, menuButton);
         }
 
-        /// <summary>C key, or the CLEAR button on touch screens.</summary>
+        /// <summary>C key or CLEAR button: the first press asks for confirmation, the second clears.</summary>
         public void ClearList()
         {
-            if (mode == null || EntryOpen) return;
+            if (mode == null) return;
+            if (!ClearArmed)
+            {
+                clearArmedUntil = Time.unscaledTime + clearConfirmTime;
+                if (clearLabel != null) clearLabel.text = "SURE?";
+                return;
+            }
+
+            clearArmedUntil = -1f;
+            if (clearLabel != null) clearLabel.text = clearIdleText;
             Leaderboard.Clear(mode.id);
             highlightRank = -1;
             Refresh();
@@ -141,27 +143,10 @@ namespace LastGrounds
         void Refresh()
         {
             if (namesColumn == null || scoresColumn == null) return;
-            List<LeaderboardEntry> entries = mode != null ? Leaderboard.Load(mode.id) : new List<LeaderboardEntry>();
-
-            if (entries.Count == 0)
-            {
-                namesColumn.text = "NO SCORES YET";
-                scoresColumn.text = string.Empty;
-                return;
-            }
-
-            string hex = ColorUtility.ToHtmlStringRGB(highlightColor);
-            StringBuilder names = new StringBuilder();
-            StringBuilder scores = new StringBuilder();
-            for (int i = 0; i < entries.Count; i++)
-            {
-                string open = i == highlightRank ? "<color=#" + hex + ">" : string.Empty;
-                string close = i == highlightRank ? "</color>" : string.Empty;
-                names.Append(open).Append(i + 1).Append(". ").Append(entries[i].name).Append(close).Append('\n');
-                scores.Append(open).Append(entries[i].score).Append(close).Append('\n');
-            }
-            namesColumn.text = names.ToString();
-            scoresColumn.text = scores.ToString();
+            string names, scores;
+            Leaderboard.Format(mode != null ? Leaderboard.Load(mode.id) : null, highlightRank, highlightColor, out names, out scores);
+            namesColumn.text = names;
+            scoresColumn.text = scores;
         }
     }
 }

@@ -12,9 +12,9 @@ Originally my **first game, made in GameMaker Studio 2**. This repository is a *
 Unity 6 (C#)** that keeps the original art, sounds and game feel, and restructures the code
 the way I would build it today.
 
-![Art preview: title, gameplay and game over screens](Docs/preview.png)
+![Preview: main menu, gameplay and highscores](Docs/preview.png)
 
-*Composition of the original sprites (title, play field, game over).*
+*Mockup composed from the game's sprites and font (main menu, play field, highscores).*
 
 ## Play
 
@@ -26,9 +26,9 @@ the way I would build it today.
 
 - **Six modes**: Story (survive 5 days), Ascent (8 escalating waves), Easy, Normal, Hard and Hardcore.
 - **Five zombie types**: normal, fast, fat (tanky), scientist (regenerates and teleports
-  between lanes) and police (shoots at the barricade).
-- **Three weapons**: pistol, shotgun (wide blast) and an automatic MP7.
-- **Per-mode top-10 leaderboard** with name entry, saved locally.
+  between lanes) and police (shoots at the player: dodge the bullets).
+- **Three weapons**: pistol, shotgun (wide blast, deadly up close, weak at range) and an automatic MP7.
+- **Per-mode top-10 leaderboards** with name entry, viewable from the main menu, saved locally.
 - **Options**: music and SFX volume, fullscreen.
 - Keyboard, mouse, **gamepad** and **touch** support; every menu can be driven without a mouse.
 - **Plays on phones**: on-screen controls appear automatically on touch screens, in the
@@ -44,7 +44,9 @@ the way I would build it today.
 | Switch weapon | 1 2 3, Q / E, Ctrl | LB / RB | Weapon buttons |
 | Pause | Esc / P | Start | II button / Android back |
 | Fullscreen (browser) | Button under the game | — | — |
-| Clear leaderboard (game over screen) | C | — | CLEAR LIST button |
+| Clear a leaderboard (press twice) | C / CLEAR button | — | CLEAR button |
+| Change mode in Highscores | Q / E, < > buttons | LB / RB | < > buttons |
+| Change a volume (Options) | ← → | D-pad | Tap the left / right half |
 
 ## Opening the project
 
@@ -148,8 +150,10 @@ second (16 px = 1 unit), and alarm frames become seconds.
   commented out, never spawned) and the scientist's teleport (its alarm was reset every
   step, so it never fired).
 - **Fixed bugs**: the fast zombie ignored MP7 bullets and never gave points or played its death sound.
-- **New**: pause menu, options screen (it was empty), wave/day banners, hit flashes,
-  barricade damage tint, gamepad and full keyboard navigation in menus.
+- **New**: pause menu, options screen (it was empty), highscores screen, wave/day banners,
+  hit flashes, barricade damage tint, gamepad and full keyboard navigation in menus.
+- **Crisp text**: the texts that were pre-rendered into images in Photoshop (game over,
+  story intro, controls, credits) are now real pixel-font text on clean panels.
 
 The original GameMaker project is kept in [`GameMaker-Original/`](GameMaker-Original)
 for reference.
