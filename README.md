@@ -78,6 +78,7 @@ Builds are made by GitHub Actions with [GameCI](https://game.ci)
 | --- | --- |
 | Actions → *Build & Release* → **Run workflow** | WebGL, Windows, Linux and Android (APK) builds as artifacts; web version deployed to GitHub Pages |
 | Push a tag `v*` (e.g. `git tag v1.0.0 && git push origin v1.0.0`) | The above, plus a GitHub Release with the zips and the APK, and an upload to itch.io |
+| Actions → *Publish release to itch.io* → **Run workflow** | Uploads an existing GitHub Release (latest, or the tag you type) to itch.io without rebuilding |
 
 CI calls `LastGrounds.EditorTools.CIBuild.Build`, which generates the project and builds
 the player, so the generated folders do not need to be committed.

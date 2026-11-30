@@ -1,0 +1,72 @@
+# Uploads an existing GitHub Release to itch.io without rebuilding anything:
+# Actions > "Publish release to itch.io" > Run workflow (optionally type a tag, e.g. v1.1.0).
+#
+# Needs the same settings as the itch job in build.yml:
+#   secret   BUTLER_API_KEY   https://itch.io/user/settings/api-keys
+#   variable ITCH_GAME        e.g. miguelrg14/last-grounds
+
+name: Publish release to itch.io
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (empty = latest release)
+        required: false
+        default: ''
+
+jobs:
+  itch:
+    name: Push release to itch.io
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+      ITCH_GAME: ${{ vars.ITCH_GAME }}
+      GH_TOKEN: ${{ github.token }}
+      INPUT_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check configuration
+        shell: bash
+        run: |
+          if [ -z "$ITCH_GAME" ] || [ -z "$BUTLER_API_KEY" ]; then
+            echo "::error::Set the ITCH_GAME repository variable and the BUTLER_API_KEY secret first."
+            exit 1
+          fi
+
+      - name: Download release files
+        shell: bash
+        run: |
+          set -e
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          mkdir -p dl out
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dl
+          ls -lh dl
+          for platform in Web Windows Linux; do
+            mkdir -p "out/$platform"
+            unzip -q dl/*-"$platform".zip -d "out/$platform"
+          done
+          chmod +x out/Linux/LastGrounds.x86_64 || true
+
+      - name: Install butler
+        shell: bash
+        run: |
+          curl -sSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler && chmod +x butler/butler
+          ./butler/butler -V
+
+      - name: Push channels
+        shell: bash
+        run: |
+          set -e
+          V="${TAG#v}"
+          ./butler/butler push out/Web "$ITCH_GAME:html5" --userversion "$V"
+          ./butler/butler push out/Windows "$ITCH_GAME:windows" --userversion "$V"
+          ./butler/butler push out/Linux "$ITCH_GAME:linux" --userversion "$V"
+          APK=$(ls dl/*-Android.apk 2>/dev/null | head -1 || true)
+          if [ -n "$APK" ]; then ./butler/butler push "$APK" "$ITCH_GAME:android" --userversion "$V"; fi
