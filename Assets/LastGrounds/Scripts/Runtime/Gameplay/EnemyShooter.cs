@@ -3,8 +3,8 @@ using UnityEngine;
 namespace LastGrounds
 {
     /// <summary>
-    /// Police zombie: aims at the player and shoots. The bullets fly over the barricade and
-    /// only do damage if they hit the player, so they can be dodged. In the original the
+    /// Police zombie: shoots straight down its lane. The bullets fly over the barricade and
+    /// only do damage if they hit the player, so moving out of the lane dodges them. In the original the
     /// shooting code was commented out and the zombie was never spawned.
     /// </summary>
     [RequireComponent(typeof(Enemy))]
@@ -43,10 +43,8 @@ namespace LastGrounds
             timer = Random.Range(minInterval, Mathf.Max(minInterval, maxInterval));
 
             Vector3 origin = transform.position + (Vector3)muzzleOffset;
-            PlayerController player = FindFirstObjectByType<PlayerController>();
-            Vector2 aim = player != null ? (Vector2)(player.transform.position - origin) : Vector2.down;
             Projectile bullet = PrefabPool.Spawn(projectilePrefab, origin);
-            bullet.Launch(aim, projectileSpeed, damage);
+            bullet.Launch(Vector2.down, projectileSpeed, damage);
             if (shotSound != null) AudioManager.PlaySfx(shotSound, shotVolume, 0.75f);
         }
     }

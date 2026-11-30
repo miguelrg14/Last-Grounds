@@ -26,7 +26,7 @@ the way I would build it today.
 
 - **Six modes**: Story (survive 5 days), Ascent (8 escalating waves), Easy, Normal, Hard and Hardcore.
 - **Five zombie types**: normal, fast, fat (tanky), scientist (regenerates and teleports
-  between lanes) and police (shoots at the player: dodge the bullets).
+  between lanes) and police (shoots down its lane: stay out of the line of fire).
 - **Three weapons**: pistol, shotgun (wide blast, deadly up close, weak at range) and an automatic MP7.
 - **Per-mode top-10 leaderboards** with name entry, viewable from the main menu, saved locally.
 - **Options**: music and SFX volume, fullscreen.
