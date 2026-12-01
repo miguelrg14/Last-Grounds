@@ -8,10 +8,12 @@ namespace LastGrounds
     /// Grows the highlighted button and shrinks it while pressed, like oBoton did with
     /// image_xscale/yscale. Hovering with the mouse selects the button, so mouse and
     /// keyboard always agree on which one is highlighted.
+    /// The grow/shrink is only visual: the button keeps its original, unscaled hit area, so a grown
+    /// button never steals clicks from its neighbours and a pressed (shrunk) one still gets its click.
     /// </summary>
     [RequireComponent(typeof(Selectable))]
     public class UIButtonFeedback : MonoBehaviour,
-        IPointerEnterHandler, IPointerDownHandler, IPointerUpHandler, ISelectHandler, IDeselectHandler
+        IPointerEnterHandler, IPointerDownHandler, IPointerUpHandler, ISelectHandler, IDeselectHandler, ICanvasRaycastFilter
     {
         [SerializeField] float highlightScale = 1.1f;
         [SerializeField] float pressedScale = 0.95f;
@@ -61,6 +63,19 @@ namespace LastGrounds
         {
             selected = false;
             pressed = false;
+        }
+    
+        /// <summary>Accepts only points inside the button's unscaled rectangle.</summary>
+        public bool IsRaycastLocationValid(Vector2 screenPoint, Camera eventCamera)
+        {
+            RectTransform rt = (RectTransform)transform;
+            Vector2 local;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screenPoint, eventCamera, out local)) return false;
+            // local is measured in the scaled rectangle; bring it back to the original size
+            Vector3 scale = transform.localScale;
+            if (baseScale.x != 0f) local.x *= scale.x / baseScale.x;
+            if (baseScale.y != 0f) local.y *= scale.y / baseScale.y;
+            return rt.rect.Contains(local);
         }
     }
 }

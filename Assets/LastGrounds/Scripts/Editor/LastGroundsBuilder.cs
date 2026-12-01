@@ -40,7 +40,7 @@ namespace LastGrounds.EditorTools
         /// Bump when the builder changes what it generates: projects built with an older
         /// version are rebuilt automatically the next time scripts reload.
         /// </summary>
-        const int BuildVersion = 9;
+        const int BuildVersion = 10;
 
         static string BuildVersionKey { get { return "LastGrounds.BuildVersion." + Application.dataPath; } }
 
@@ -830,11 +830,30 @@ namespace LastGrounds.EditorTools
             rt.gameObject.AddComponent<UIButtonFeedback>();
 
             Label(rt, "Label", label, 3, 1, 50, 10, 8, TextAnchor.UpperLeft, Color.white);
-            Text value = Label(rt, "Value", "< 8 >", 46, 1, 43, 10, 8, TextAnchor.UpperRight, Yellow);
+            // "<" [value] ">" on the right; each arrow has its own full-height hit area so the click
+            // always does what the arrow under the pointer says.
+            Text less = StepperArrow(rt, stepper, "Less", "<", -1, 50, 14);
+            Text value = Label(rt, "Value", "8", 64, 1, 14, 10, 8, TextAnchor.UpperCenter, Yellow);
             value.supportRichText = false;
+            Text more = StepperArrow(rt, stepper, "More", ">", 1, 78, 14);
             Set(stepper, "setting", (int)setting);
             Set(stepper, "valueText", value);
+            Set(stepper, "lessText", less);
+            Set(stepper, "moreText", more);
             return stepper;
+        }
+
+        static Text StepperArrow(RectTransform row, OptionStepper stepper, string name, string glyph, int direction, float x, float w)
+        {
+            RectTransform rt = UI(name, row);
+            PlaceTL(rt, x, 0, w, 12);
+            Image hit = rt.gameObject.AddComponent<Image>();
+            hit.sprite = pixel;
+            hit.color = new Color(0f, 0f, 0f, 0f); // invisible, but still receives clicks
+            OptionStepperArrow arrow = rt.gameObject.AddComponent<OptionStepperArrow>();
+            Set(arrow, "stepper", stepper);
+            Set(arrow, "direction", direction);
+            return Label(rt, "Glyph", glyph, 0, 1, w, 10, 8, TextAnchor.UpperCenter, Yellow);
         }
 
         // ------------------------------------------------------------------ scene helpers
