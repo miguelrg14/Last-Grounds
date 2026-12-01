@@ -94,6 +94,8 @@ the player, so the generated folders do not need to be committed.
    (from https://itch.io/user/settings/api-keys) and the variable `ITCH_GAME`
    (`itch-user/game-slug`, e.g. `miguel-rg14/last-grounds`). Channels: `html5`, `windows`, `linux`, `android`.
    For the web version tick **Mobile friendly** (orientation: portrait) so it is offered on phones.
+   The web build uses a full-window template (`Assets/WebGLTemplates/LastGrounds`), so any embed
+   size works: the game letterboxes itself; 448 × 704 is a good default.
 4. **Android signing (optional)**: without a keystore the APK is signed with Unity's debug key,
    which is fine for itch.io and installing by hand. For Google Play, create a keystore
    (Unity: Project Settings → Player → Android → Publishing Settings → Keystore Manager) and add

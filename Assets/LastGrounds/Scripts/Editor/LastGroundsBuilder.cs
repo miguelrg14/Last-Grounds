@@ -40,7 +40,7 @@ namespace LastGrounds.EditorTools
         /// Bump when the builder changes what it generates: projects built with an older
         /// version are rebuilt automatically the next time scripts reload.
         /// </summary>
-        const int BuildVersion = 8;
+        const int BuildVersion = 9;
 
         static string BuildVersionKey { get { return "LastGrounds.BuildVersion." + Application.dataPath; } }
 
@@ -205,6 +205,9 @@ namespace LastGrounds.EditorTools
             PlayerSettings.defaultWebScreenHeight = PlayField.RoomHeight * 4;
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
+            // Full-window template (Assets/WebGLTemplates/LastGrounds): the canvas fills the page or
+            // itch.io iframe and the game letterboxes itself, so it is never cut off.
+            PlayerSettings.WebGL.template = "PROJECT:LastGrounds";
             EditorSettings.defaultBehaviorMode = EditorBehaviorMode.Mode2D;
 
             // Android: portrait only, 64-bit (required by Google Play).
