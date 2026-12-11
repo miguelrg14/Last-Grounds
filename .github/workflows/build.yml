@@ -53,7 +53,7 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      # No Library cache: restoring a cached Library made Unity 6000.6 get killed
+      # No Library cache: restoring a cached Library made Unity 6000.x get killed
       # (exit code 137) on startup. The project is small, a clean import is quick.
 
       - name: Version
@@ -75,6 +75,9 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           targetPlatform: ${{ matrix.targetPlatform }}
+          # GameCI only publishes image series 4 for newer editors (e.g. 6000.7.0f1);
+          # the action still defaults to series 3, which fails with "not found" (exit 125).
+          containerRegistryImageVersion: '4'
           buildName: LastGrounds
           buildMethod: LastGrounds.EditorTools.CIBuild.Build
           versioning: Custom
