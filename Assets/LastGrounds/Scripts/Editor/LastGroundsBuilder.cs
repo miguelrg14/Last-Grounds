@@ -227,7 +227,7 @@ namespace LastGrounds.EditorTools
 
         /// <summary>
         /// App icon built from the title logo (Art/Icons). The default icon covers every platform;
-        /// Android also gets an adaptive icon (background + foreground layers).
+        /// Android also gets an adaptive icon (background, foreground and monochrome layers).
         /// </summary>
         static void ConfigureIcons()
         {
@@ -244,10 +244,19 @@ namespace LastGrounds.EditorTools
             // active target is Android (the CI Android build and local Android builds).
             Texture2D background = AssetDatabase.LoadAssetAtPath<Texture2D>(IconsDir + "/Icon_Background.png");
             Texture2D foreground = AssetDatabase.LoadAssetAtPath<Texture2D>(IconsDir + "/Icon_Foreground.png");
+            Texture2D monochrome = AssetDatabase.LoadAssetAtPath<Texture2D>(IconsDir + "/Icon_Monochrome.png");
+            Texture2D[] layers = { background, foreground, monochrome };
             NamedBuildTarget android = NamedBuildTarget.Android;
 
+            // Layer order: background, foreground and, since Unity 6000.7, monochrome (Android 13
+            // themed icons). Unity rejects any other count, so pass exactly what the icon expects.
             PlatformIcon[] icons = PlayerSettings.GetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive);
-            foreach (PlatformIcon icon in icons) icon.SetTextures(background, foreground);
+            foreach (PlatformIcon icon in icons)
+            {
+                Texture2D[] iconLayers = new Texture2D[icon.maxLayerCount];
+                Array.Copy(layers, iconLayers, Math.Min(layers.Length, iconLayers.Length));
+                icon.SetTextures(iconLayers);
+            }
             PlayerSettings.SetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, icons);
             // Round and Legacy kinds were deprecated in Unity 6.4 and later removed; the default
             // icon above still covers launchers that do not use adaptive icons.
