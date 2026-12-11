@@ -227,7 +227,7 @@ namespace LastGrounds.EditorTools
 
         /// <summary>
         /// App icon built from the title logo (Art/Icons). The default icon covers every platform;
-        /// Android also gets adaptive (background + foreground), round and legacy icons.
+        /// Android also gets an adaptive icon (background + foreground layers).
         /// </summary>
         static void ConfigureIcons()
         {
@@ -244,20 +244,13 @@ namespace LastGrounds.EditorTools
             // active target is Android (the CI Android build and local Android builds).
             Texture2D background = AssetDatabase.LoadAssetAtPath<Texture2D>(IconsDir + "/Icon_Background.png");
             Texture2D foreground = AssetDatabase.LoadAssetAtPath<Texture2D>(IconsDir + "/Icon_Foreground.png");
-            Texture2D round = AssetDatabase.LoadAssetAtPath<Texture2D>(IconsDir + "/Icon_Round.png");
             NamedBuildTarget android = NamedBuildTarget.Android;
 
             PlatformIcon[] icons = PlayerSettings.GetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive);
             foreach (PlatformIcon icon in icons) icon.SetTextures(background, foreground);
             PlayerSettings.SetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, icons);
-
-            icons = PlayerSettings.GetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Round);
-            foreach (PlatformIcon icon in icons) icon.SetTexture(round);
-            PlayerSettings.SetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Round, icons);
-
-            icons = PlayerSettings.GetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Legacy);
-            foreach (PlatformIcon icon in icons) icon.SetTexture(legacy);
-            PlayerSettings.SetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Legacy, icons);
+            // Round and Legacy kinds were deprecated in Unity 6.4 and later removed; the default
+            // icon above still covers launchers that do not use adaptive icons.
 #endif
         }
 
