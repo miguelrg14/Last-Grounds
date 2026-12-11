@@ -15,7 +15,10 @@ MonoBehaviour:
   displayName: SHOTGUN
   playerSprite: {fileID: 21300000, guid: e943deda0b8067d4dac05345cc7da582, type: 3}
   projectilePrefab: {fileID: 7477923372533706478, guid: 2155da452eaa2eb41b423f03a5701dfb, type: 3}
-  damage: 50
+  damage: 80
+  damageFar: 20
+  falloffStart: 2
+  falloffEnd: 7
   cooldown: 0.33333334
   automatic: 0
   projectileSpeed: 37.5

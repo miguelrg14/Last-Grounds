@@ -31,6 +31,7 @@ namespace LastGrounds.EditorTools
         const string SpritesDir = ImportRules.SpritesRoot;
         const string AudioDir = Root + "/Audio";
         const string FontPath = ImportRules.FontsRoot + "/Silkscreen-Regular.ttf";
+        const string IconsDir = ImportRules.IconsRoot;
         const string DataDir = Root + "/Data";
         const string PrefabDir = Root + "/Prefabs";
         const string SceneDir = Root + "/Scenes";
@@ -40,7 +41,7 @@ namespace LastGrounds.EditorTools
         /// Bump when the builder changes what it generates: projects built with an older
         /// version are rebuilt automatically the next time scripts reload.
         /// </summary>
-        const int BuildVersion = 10;
+        const int BuildVersion = 11;
 
         static string BuildVersionKey { get { return "LastGrounds.BuildVersion." + Application.dataPath; } }
 
@@ -169,6 +170,11 @@ namespace LastGrounds.EditorTools
                 TextureImporter ti = AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid)) as TextureImporter;
                 if (ti != null && ImportRules.ApplySprite(ti)) changed.Add(ti);
             }
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { IconsDir }))
+            {
+                TextureImporter ti = AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid)) as TextureImporter;
+                if (ti != null && ImportRules.ApplyIcon(ti)) changed.Add(ti);
+            }
             foreach (string guid in AssetDatabase.FindAssets("t:AudioClip", new[] { AudioDir }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
@@ -215,6 +221,44 @@ namespace LastGrounds.EditorTools
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.miguelrg14.lastgrounds");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+
+            ConfigureIcons();
+        }
+
+        /// <summary>
+        /// App icon built from the title logo (Art/Icons). The default icon covers every platform;
+        /// Android also gets adaptive (background + foreground), round and legacy icons.
+        /// </summary>
+        static void ConfigureIcons()
+        {
+            Texture2D legacy = AssetDatabase.LoadAssetAtPath<Texture2D>(IconsDir + "/Icon_Legacy.png");
+            if (legacy == null)
+            {
+                Debug.LogWarning("[Last Grounds] Icon not found in " + IconsDir + "; keeping the current icons.");
+                return;
+            }
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { legacy }, IconKind.Any);
+
+#if UNITY_ANDROID
+            // UnityEditor.Android only exists with the Android module, so this runs when the
+            // active target is Android (the CI Android build and local Android builds).
+            Texture2D background = AssetDatabase.LoadAssetAtPath<Texture2D>(IconsDir + "/Icon_Background.png");
+            Texture2D foreground = AssetDatabase.LoadAssetAtPath<Texture2D>(IconsDir + "/Icon_Foreground.png");
+            Texture2D round = AssetDatabase.LoadAssetAtPath<Texture2D>(IconsDir + "/Icon_Round.png");
+            NamedBuildTarget android = NamedBuildTarget.Android;
+
+            PlatformIcon[] icons = PlayerSettings.GetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive);
+            foreach (PlatformIcon icon in icons) icon.SetTextures(background, foreground);
+            PlayerSettings.SetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, icons);
+
+            icons = PlayerSettings.GetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Round);
+            foreach (PlatformIcon icon in icons) icon.SetTexture(round);
+            PlayerSettings.SetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Round, icons);
+
+            icons = PlayerSettings.GetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Legacy);
+            foreach (PlatformIcon icon in icons) icon.SetTexture(legacy);
+            PlayerSettings.SetPlatformIcons(android, UnityEditor.Android.AndroidPlatformIconKind.Legacy, icons);
+#endif
         }
 
         // ------------------------------------------------------------------ data + prefabs

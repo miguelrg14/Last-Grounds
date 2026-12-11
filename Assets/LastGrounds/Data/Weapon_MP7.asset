@@ -16,6 +16,9 @@ MonoBehaviour:
   playerSprite: {fileID: 21300000, guid: 9d9d3d0c37f4ef644b24ac387e4be17e, type: 3}
   projectilePrefab: {fileID: 5736997821163112295, guid: ed7064f4759ca644fb8fccafaab3b010, type: 3}
   damage: 5
+  damageFar: -1
+  falloffStart: 2
+  falloffEnd: 7
   cooldown: 0.033333335
   automatic: 1
   projectileSpeed: 37.5

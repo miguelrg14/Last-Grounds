@@ -9,6 +9,7 @@ namespace LastGrounds.EditorTools
         public const string Root = "Assets/LastGrounds";
         public const string SpritesRoot = Root + "/Art/Sprites";
         public const string FontsRoot = Root + "/Art/Fonts";
+        public const string IconsRoot = Root + "/Art/Icons";
         public const string MusicRoot = Root + "/Audio/Music";
         public const string AudioRoot = Root + "/Audio";
 
@@ -34,6 +35,20 @@ namespace LastGrounds.EditorTools
                 ti.SetTextureSettings(settings);
                 changed = true;
             }
+            return changed;
+        }
+
+        /// <summary>App icons: plain textures, point-filtered and uncompressed so the pixel art stays sharp.</summary>
+        public static bool ApplyIcon(TextureImporter ti)
+        {
+            bool changed = false;
+            if (ti.textureType != TextureImporterType.Default) { ti.textureType = TextureImporterType.Default; changed = true; }
+            if (ti.filterMode != FilterMode.Point) { ti.filterMode = FilterMode.Point; changed = true; }
+            if (ti.textureCompression != TextureImporterCompression.Uncompressed) { ti.textureCompression = TextureImporterCompression.Uncompressed; changed = true; }
+            if (ti.npotScale != TextureImporterNPOTScale.None) { ti.npotScale = TextureImporterNPOTScale.None; changed = true; }
+            if (ti.mipmapEnabled) { ti.mipmapEnabled = false; changed = true; }
+            if (ti.wrapMode != TextureWrapMode.Clamp) { ti.wrapMode = TextureWrapMode.Clamp; changed = true; }
+            if (!ti.alphaIsTransparency) { ti.alphaIsTransparency = true; changed = true; }
             return changed;
         }
 
@@ -63,6 +78,7 @@ namespace LastGrounds.EditorTools
         void OnPreprocessTexture()
         {
             if (assetPath.StartsWith(ImportRules.SpritesRoot)) ImportRules.ApplySprite((TextureImporter)assetImporter);
+            else if (assetPath.StartsWith(ImportRules.IconsRoot)) ImportRules.ApplyIcon((TextureImporter)assetImporter);
         }
 
         void OnPreprocessAudio()
